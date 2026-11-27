@@ -1,0 +1,32 @@
+# llm-gateway configuration. Everything here has a working default.
+
+[proxy]
+host = "127.0.0.1"
+port = 8077
+# Value handed to the clients as their API key. The proxy does not check it
+# unless require_token is enabled, because the socket is loopback only.
+token = "llm-gateway"
+require_token = false
+
+[backend]
+# Any OpenAI-compatible server: llama.cpp, vLLM, Ollama, LM Studio.
+url = "http://127.0.0.1:8080/v1"
+health_path = "/health"
+api_key = ""
+# Started on the first request and stopped after idle_seconds without traffic.
+# Empty list means the backend is managed elsewhere and only probed.
+command = []
+start_timeout = 120
+idle_seconds = 300
+
+[models]
+default = "local-model"
+# Names the clients ask for mapped to the ids the backend exposes.
+map = { "local-model" = "local-model" }
+# Ids advertised by /v1/models. Empty means "whatever the backend lists".
+catalog = []
+strict = false
+
+[clients]
+claude = "claude"
+codex = "codex"

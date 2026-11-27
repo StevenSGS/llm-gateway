@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: tests (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: debian
+            image: debian:stable-slim
+          - name: alpine
+            image: alpine:latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install dependencies (Debian)
+        if: matrix.name == 'debian'
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            python3 bats shellcheck git ca-certificates
+
+      - name: Install dependencies (Alpine)
+        if: matrix.name == 'alpine'
+        run: |
+          apk add --no-cache python3 bats shellcheck bash git ca-certificates
+
+      - name: Compile
+        run: python3 -m compileall -q llmgw bin/llm-gateway tests
+
+      - name: Shellcheck
+        run: shellcheck -s sh install.sh
+
+      - name: Tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Bats
+        run: bats tests/*.bats
+
+  install:
+    name: installer is idempotent
+    runs-on: ubuntu-latest
+    container: debian:stable-slim
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install python3
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3 ca-certificates
+
+      - name: Install twice into a temporary prefix
+        run: |
+          ./install.sh --prefix "$RUNNER_TEMP"
+          ./install.sh --prefix "$RUNNER_TEMP"
+          test -x "$RUNNER_TEMP/bin/llm-gateway"
+          "$RUNNER_TEMP/bin/llm-gateway" --version
+
+      - name: Uninstall removes what it installed
+        run: |
+          ./install.sh --prefix "$RUNNER_TEMP" --uninstall
+          test ! -e "$RUNNER_TEMP/bin/llm-gateway"
+          test ! -e "$RUNNER_TEMP/lib/llm-gateway"

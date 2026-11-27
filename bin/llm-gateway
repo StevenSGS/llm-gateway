@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Entry point that works from a clone and from an installed prefix.
+
+The installed layout puts this file in PREFIX/bin and the package in
+PREFIX/lib/llm-gateway, so the package directory is added to sys.path rather
+than pip-installing anything.
+"""
+
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CANDIDATES = (
+    HERE.parent,                      # clone: bin/../llmgw
+    HERE.parent / "lib" / "llm-gateway",   # installed: PREFIX/bin -> PREFIX/lib/llm-gateway
+    Path(os.environ.get("LLMGW_LIB", "")) if os.environ.get("LLMGW_LIB") else None,
+)
+
+for candidate in CANDIDATES:
+    if candidate and (candidate / "llmgw" / "__init__.py").is_file():
+        sys.path.insert(0, str(candidate))
+        break
+else:
+    sys.stderr.write("llm-gateway: cannot find the llmgw package next to %s\n" % HERE)
+    raise SystemExit(1)
+
+from llmgw.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())
